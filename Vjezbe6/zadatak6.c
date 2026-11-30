@@ -431,7 +431,7 @@ int simpleQuestionAction(char* question)
 	{
 		printf(question);
 		scanf(" %c", &doAction);
-
+		getc(stdin);
 		if (doAction == 'd' || doAction == 'D') return 500;
 		else if (doAction == 'n' || doAction == 'N') return 0;
 	}
@@ -535,12 +535,14 @@ int readReceipt(char* filename, PosRe head, PosArt** articleIndex, int index)
 		return callError(status, "readReceipt");
 	}
 
+	// Promijenjen nacin u citanje po %s, %d, %d,
+
 	while (fgets(buffer, MAX_BUFFER, file) != NULL)
 	{
 		char name[MAX_LINE] = { 0 };
 		int price = 0, amount = 0;
 
-		sscanf(buffer, "%s %d %d", name, &amount, &price);
+		sscanf(buffer, "%[^,], %d, %d", name, &amount, &price);
 
 		PosArt article = makeArticle(name, price, amount);
 
@@ -677,7 +679,7 @@ int fileSaveReceipt(PosRe receipt, char* filename)
 	if (file == NULL) return FILE_ERR;
 
 	fprintf(file, "%s\n", receipt->date);
-	for (PosArt curr = receipt->articles->next; curr != NULL; curr = curr->next) fprintf(file, "%s %d %d\n", curr->name, curr->amount, curr->price);
+	for (PosArt curr = receipt->articles->next; curr != NULL; curr = curr->next) fprintf(file, "%s, %d, %d\n", curr->name, curr->amount, curr->price);
 
 	fclose(file);
 	return 0;
@@ -855,10 +857,10 @@ int editReceipt(PosRe** indexer, int length, int* totalPrice, int* totalArticles
 	if (indexer == NULL || totalPrice == NULL || totalArticles == NULL) return callError(ARG_ERR, "editReceipt");
 
 	printf("\nIzaberite koji racun zelite urediti!:\n");
-	printf("BR. DATUM BRRAZART UKCIJENA\n");
+	printf("%-3s %-10s %-8s %-10s\n", "Br.", "Datum", "BrRazArt", "Ukupno");
 	for (int i = 0; i < length; i++)
 	{
-		printf("%d. %s %d %d\n", i + 1, (*indexer)[i]->date, totalArticles[i], totalPrice[i]);
+		printf("%-2d %-10s %8d %10d\n", i + 1, (*indexer)[i]->date, totalArticles[i], totalPrice[i]);
 	}
 
 	printf("----------------------------\n");
@@ -923,7 +925,7 @@ int editReceiptInput(int* amount, int* price, char* buffer)
 	{
 		printf("Naziv:\n");
 		fgets(tempBuffer, MAX_BUFFER, stdin);
-		if (sscanf(tempBuffer, "%s", buffer) == 1) break;
+		if (sscanf(tempBuffer, "%[^\n]", buffer) == 1) break;
 		printf("Upisi ispravan naziv!: \n");
 	}
 	printf("Kolicina:\n");
@@ -970,11 +972,13 @@ int specialSearch(PosRe head, PosRe* indexer, int length)
 int specialSearchListPrint(PosRe head, char* numFrom, char* numTo)
 {
 	if (head == NULL || numFrom == NULL || numTo == NULL) return ARG_ERR;
-
+	
+	char buffer[MAX_BUFFER] = { 0 };
 	char trazeno[MAX_LINE] = { 0 };
 	printf("Koji artikal trazite? \n");
-	scanf("%s", trazeno);
-
+	getc(stdin);
+	fgets(buffer, MAX_BUFFER, stdin);
+	sscanf(buffer, "%[^\n]", trazeno);
 	int size = 0;
 	PosRe* matchList = makeMatchList(head, numFrom, numTo, &size, trazeno, 's');
 
@@ -1091,8 +1095,8 @@ int totalArticlesPeriodFind(PosRe head, char* numFrom, char* numTo)
 	}
 
 	printf("\nPronadeni su sljedeci artikli za period (%s)-(%s)\n", numFrom, numTo);
-	printf("NAZIV KOL PROSJECNA CIJENA\n");
-	for (int i = 0; i < z; i++) printf("%s %d %.2f\n", articleName[i], amount[i], (float)priceTot[i] / nOfUniqueMentions[i]);
+	printf("%-20s %-5s %-10s\n", "Naziv", "Kolicina", "Prosjecno");
+	for (int i = 0; i < z; i++) printf("%-20s %5d %10.2f\n", articleName[i], amount[i], (float)priceTot[i] / nOfUniqueMentions[i]);
 
 	free(articleName);
 	free(amount);
@@ -1351,11 +1355,11 @@ int printArticles(PosArt head)
 {
 	if (head == NULL) return ARG_ERR;
 	int nCounter = 0;
-	printf("Br. Naziv Kolicina Cijena\n");
+	printf("%-4s %-20s %10s %10s\n","Br.", "Naziv", "Kolicina", "Cijena");
 	for (PosArt curr = head->next; curr != NULL; curr = curr->next)
 	{
 		nCounter++;
-		printf("%d. %s %d %d\n", nCounter, curr->name, curr->amount, curr->price);
+		printf("%-3d %-20s %10d %10d\n", nCounter, curr->name, curr->amount, curr->price);
 	}
 	return 0;
 }
