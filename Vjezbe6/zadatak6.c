@@ -20,6 +20,7 @@ artikl u određenom vremenskom razdoblju i u kojoj je količini isti kupljen.*/
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <ctype.h>
 
 struct _Articles;
 typedef struct _Articles* PosArt;
@@ -68,6 +69,7 @@ int insertArticle(PosArt head, PosArt article, int sortArticles);
 
 int editReceipt(PosRe** indexer, int length, int* totalPrice, int* totalArticles);
 int editReceiptInput(int* num1, int* num2, char* buffer);
+int formatString(char* string);
 
 int specialSearch(PosRe head, PosRe* indexer, int length);
 int specialSearchListPrint(PosRe head, char* numFrom, char* numTo);
@@ -539,14 +541,12 @@ int readReceipt(char* filename, PosRe head, PosArt** articleIndex, int index)
 		return callError(status, "readReceipt");
 	}
 
-	// Promijenjen nacin u citanje po %s, %d, %d,
-
 	while (fgets(buffer, MAX_BUFFER, file) != NULL)
 	{
 		char name[MAX_LINE] = { 0 };
 		int price = 0, amount = 0;
 
-		sscanf(buffer, "%[^,], %d, %d", name, &amount, &price);
+		sscanf(buffer, " %[^,], %d, %d", name, &amount, &price);
 
 		PosArt article = makeArticle(name, price, amount);
 
@@ -749,6 +749,8 @@ PosArt makeArticle(char* name, int price, int amount)
 	if (temp == NULL) return NULL;
 
 	strcpy(temp, name);
+	formatString(temp);
+
 	article->name = temp;
 	article->amount = amount;
 	article->price = price;
@@ -902,6 +904,7 @@ int editReceipt(PosRe** indexer, int length, int* totalPrice, int* totalArticles
 		if (temp == NULL) return callError(MEM_ALLOC_ERR, "editReceipt");
 
 		strcpy(temp, buffer);
+		formatString(temp);
 
 		choiceArtHead->name = temp, choiceArtHead->amount = tempAmount, choiceArtHead->price = tempPrice;
 		if ((status = insertArticle(choiceRe->articles, choiceArtHead, 1)) < 0) return callError(status, "editReceipt");
@@ -941,7 +944,17 @@ int editReceiptInput(int* amount, int* price, char* buffer)
 	return 0;
 }
 
+// Formatira string da samo pocetno slovo bude veliko sva druga mala
+int formatString(char* string)
+{
+	if (string == NULL) return ARG_ERR;
+	if (string[0] == '\0') return 0;
 
+	string[0] = toupper(string[0]);
+	for (int i = 1; string[i] != '\0'; i++) string[i] = tolower(string[i]);
+
+	return 0;
+}
 
 
 
@@ -984,8 +997,9 @@ int specialSearchListPrint(PosRe head, char* numFrom, char* numTo)
 	{
 		printf("Koji artikal trazite? \n");
 		if(fgets(buffer, MAX_BUFFER, stdin) == NULL) return ARG_ERR;
-		if(sscanf(buffer, "%[^\n]", trazeno) == 1 ) break;
+		if(sscanf(buffer, " %[^\n]", trazeno) == 1 ) break;
 	}
+	formatString(trazeno);
 
 	int size = 0;
 	PosRe* matchList = makeMatchList(head, numFrom, numTo, &size, trazeno, 's');
@@ -1021,10 +1035,10 @@ int totalArticlesPeriod(PosRe head, PosRe* indexer, int length)
 	{
 		if (remember == 0)
 		{
-			if ((status = dateChoice(head, indexer, length, &numFrom, &numTo)) < 0) callError(status, funcName);
+			if ((status = dateChoice(head, indexer, length, &numFrom, &numTo)) < 0) return callError(status, funcName);
 		}
 
-		if ((status = totalArticlesPeriodFind(head, numFrom, numTo)) < 0) callError(status, funcName);
+		if ((status = totalArticlesPeriodFind(head, numFrom, numTo)) < 0) return callError(status, funcName);
 		remember = 0;
 
 		if ((status = simpleQuestionAction("\nZelite li ponovno pokrenuti program? d/n: \n")) < 0) return callError(status, funcName);
@@ -1048,7 +1062,7 @@ int totalArticlesPeriodFind(PosRe head, char* numFrom, char* numTo)
 	char** tempArticleName = NULL;
 
 	PosRe* matchList = makeMatchList(head, numFrom, numTo, &length, "fdf", 'i');
-	if (matchList == NULL) return MEM_ALLOC_ERR;
+	if (matchList == NULL) return USR_ERR;
 	for (int i = 0; i < length; i++)
 	{
 		PosArt curr = matchList[i]->articles->next;
@@ -1075,12 +1089,14 @@ int totalArticlesPeriodFind(PosRe head, char* numFrom, char* numTo)
 				if ((status = totalArticleAlloc(&amount, z)) < 0)
 				{
 					free(tempArticleName);
+					free(matchList);
 					return MEM_ALLOC_ERR;
 				}
 				if ((status = totalArticleAlloc(&nOfUniqueMentions, z)) < 0)
 				{
 					free(tempArticleName);
 					free(amount);
+					free(matchList);
 					return MEM_ALLOC_ERR;
 				}
 				if ((status = totalArticleAlloc(&priceTot, z)) < 0)
@@ -1088,6 +1104,7 @@ int totalArticlesPeriodFind(PosRe head, char* numFrom, char* numTo)
 					free(tempArticleName);
 					free(amount);
 					free(nOfUniqueMentions);
+					free(matchList);
 					return MEM_ALLOC_ERR;
 				}
 
@@ -1325,6 +1342,7 @@ int findMinMax(int* totalIndex, int length, PosRe* index, int isMax, char* wante
 	}
 	printf("\nIspisujem %s!\n", wanted);
 	if ((status = printReceipt(index[wantIndex])) < 0) return callError(status, "findMinMax");
+	printf("\nUkupno: %d\n", totalIndex[wantIndex]);
 
 	return 0;
 }
