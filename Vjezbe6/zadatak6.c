@@ -426,14 +426,18 @@ int simpleQuestionAction(char* question)
 {
 	if (question == NULL) return ARG_ERR;
 
+	char buffer[MAX_BUFFER] = { 0 };
 	char doAction = '\0';
 	while (1)
 	{
-		printf(question);
-		scanf(" %c", &doAction);
-		getc(stdin);
-		if (doAction == 'd' || doAction == 'D') return 500;
-		else if (doAction == 'n' || doAction == 'N') return 0;
+		printf("%s", question);
+		if (fgets(buffer, MAX_BUFFER, stdin) == NULL) return ARG_ERR;
+
+		if (sscanf(buffer, " %c", &doAction) == 1)
+		{
+			if (doAction == 'd' || doAction == 'D') return 500;
+			else if (doAction == 'n' || doAction == 'N') return 0;
+		}
 	}
 	return 0;
 }
@@ -975,10 +979,14 @@ int specialSearchListPrint(PosRe head, char* numFrom, char* numTo)
 	
 	char buffer[MAX_BUFFER] = { 0 };
 	char trazeno[MAX_LINE] = { 0 };
-	printf("Koji artikal trazite? \n");
-	getc(stdin);
-	fgets(buffer, MAX_BUFFER, stdin);
-	sscanf(buffer, "%[^\n]", trazeno);
+
+	while (1)
+	{
+		printf("Koji artikal trazite? \n");
+		if(fgets(buffer, MAX_BUFFER, stdin) == NULL) return ARG_ERR;
+		if(sscanf(buffer, "%[^\n]", trazeno) == 1 ) break;
+	}
+
 	int size = 0;
 	PosRe* matchList = makeMatchList(head, numFrom, numTo, &size, trazeno, 's');
 
@@ -1217,11 +1225,13 @@ char* choiceEngine(PosRe head, PosRe* indexer, int length)
 {
 	if (head == NULL || indexer == NULL) return NULL;
 
+	char buffer[MAX_BUFFER] = { 0 };
 	char choice[MAX_LINE] = { 0 };
 	int isValid = 0;
 	while (1)
 	{
-		scanf("%s", choice);
+		if (fgets(buffer, MAX_BUFFER, stdin) == NULL) return NULL;
+		if(sscanf(buffer, "%s", choice) != 1) continue;
 		if ((isValid = checkChoiceValidity(head, choice, length, indexer)) < 0) return NULL;
 		if (isValid >= 1) break;
 	}

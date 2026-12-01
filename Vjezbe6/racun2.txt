@@ -1,5 +1,5 @@
 2026-11-07
-Ananas 2 5
-Baba 1 100
-Crocket 2 5
-Zebra 51 10
+Bijeli Ananas, 500, 1000
+Zebra, 51, 10
+Crocket, 2, 5
+Ananas, 2, 5

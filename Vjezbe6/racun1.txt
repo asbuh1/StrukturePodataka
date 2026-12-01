@@ -1,3 +1,4 @@
 2026-11-15
-Jagodaidu 15 1000
-Mirko 1 1000000
+Mirko, 1, 100000000
+Igor, 1, 10000
+Jagodaidu, 15, 1000

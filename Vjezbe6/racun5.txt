@@ -1,4 +1,5 @@
 2026-11-16
-Ananasi 20 20
-Jabuku 3 5
-Jagoda 1 5
+Manda, 1, 10000000
+Ananasi, 20, 20
+Jagoda, 5, 5
+Jabuku, 3, 5
