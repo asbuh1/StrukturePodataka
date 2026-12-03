@@ -5,6 +5,9 @@ korištenje DOS naredbi: 1- "md", 2 - "cd dir", 3 - "cd..", 4 - "dir" i 5 – iz
 
 #define _CRT_SECURE_NO_WARNINGS
 
+#define ARG_ERR -1
+#define MEM_ALLOC_ERR -2
+
 #define MAX_BUFFER 1024
 
 #include <stdio.h>
@@ -38,8 +41,11 @@ dirPos cdEng(char* target, dirPos curr, stackPos headStack);
 dirPos cd(char* pathname, dirPos curr, stackPos headStack);
 int listDir(dirPos curr);
 stackPos stackHead();
-int listAll(dirPos curr);
-int freeAll(dirPos head);
+int freeDir(dirPos head);
+int freeStack(stackPos head);
+char* getInput();
+int menuList(dirPos current, stackPos stack);
+int callError(int code, char* location);
 
 int main()
 {
@@ -55,32 +61,53 @@ int main()
 	makedir(current, "Jaja");
 	makedir(current, "Breskve");
 
-	listAll(current);
-	
 
+	menuList(current, stack);
 
-
-
+	freeDir(pos);
+	freeStack(stack);
 	return 0;
 }
 
+// Printa odgovarajuce greske za errore
+int callError(int code, char* location)
+{
+	switch (code)
+	{
+	case 0: return 0;
+	case ARG_ERR:
+		printf("Greska s argumentima! (%s)\n", location);
+		return ARG_ERR;
+	case MEM_ALLOC_ERR:
+		printf("Greska pri alokaciji memorije! (%s)\n", location);
+		return MEM_ALLOC_ERR;
+
+	default:
+		return 0;
+	}
+}
+
+// Stvara head za stack
 stackPos stackHead()
 {
 	stackPos temp = (stackPos)malloc(sizeof(DirStack));
+	if (temp == NULL) return NULL;
+
 	temp->dir = NULL;
 	temp->next = NULL;
 	return temp;
 }
 
+// Potpuni cd sa pokusajem funkcija cda
 dirPos cd(char* pathname, dirPos curr, stackPos headStack)
 {
 	if (pathname == NULL || curr == NULL || headStack == NULL) return NULL;
 
 	char buffer[MAX_BUFFER] = { 0 };
 	strcpy(buffer, pathname);
-	
+
 	dirPos wanted = cdEng(buffer, curr, headStack);
-	
+
 	if (wanted == NULL)
 	{
 		printf("Trazeni direktorij ne postoji!");
@@ -90,6 +117,7 @@ dirPos cd(char* pathname, dirPos curr, stackPos headStack)
 
 }
 
+// Trazi pathname medu sibling direktorijima
 dirPos cdBase(char* target, dirPos currDir)
 {
 	if (target == NULL || currDir->subDir == NULL) return NULL;
@@ -102,6 +130,7 @@ dirPos cdBase(char* target, dirPos currDir)
 
 }
 
+// Kroz path tipa "x/y/z" ili slicno prolazi kroz stablo
 dirPos cdEng(char* target, dirPos curr, stackPos headStack)
 {
 	char* folder = strtok(target, "/");
@@ -109,7 +138,7 @@ dirPos cdEng(char* target, dirPos curr, stackPos headStack)
 	if (folder == NULL) return curr;
 
 	if (strcmp(folder, ".") == 0) return cdEng(NULL, curr, headStack);
-	else if(strcmp(folder, "..") == 0) 
+	else if (strcmp(folder, "..") == 0)
 	{
 		dirPos old = pop(headStack);
 
@@ -117,9 +146,9 @@ dirPos cdEng(char* target, dirPos curr, stackPos headStack)
 
 		dirPos end = cdEng(NULL, old, headStack);
 
-		if(end == NULL)
+		if (end == NULL)
 		{
-			push(headStack, old);
+			callError(push(headStack, old), "cdEng");
 			return NULL;
 		}
 		return end;
@@ -128,11 +157,11 @@ dirPos cdEng(char* target, dirPos curr, stackPos headStack)
 	dirPos folderTarget = cdBase(folder, curr);
 	if (folderTarget == NULL) return NULL;
 
-	push(headStack, curr);
+	callError(push(headStack, curr), "cdEng");
 
 	dirPos end = cdEng(NULL, folderTarget, headStack);
 
-	if(end == NULL)
+	if (end == NULL)
 	{
 		pop(headStack);
 		return NULL;
@@ -141,12 +170,13 @@ dirPos cdEng(char* target, dirPos curr, stackPos headStack)
 	return end;
 }
 
-
+// Push na stog
 int push(stackPos head, dirPos element)
 {
-	if (head == NULL || element == NULL) return -1;
+	if (head == NULL || element == NULL) return ARG_ERR;
 
 	stackPos new = stackHead();
+	if (new == NULL) return MEM_ALLOC_ERR;
 
 	new->dir = element;
 
@@ -156,6 +186,7 @@ int push(stackPos head, dirPos element)
 	return 0;
 }
 
+// Pop sa stoga
 dirPos pop(stackPos head)
 {
 	if (head == NULL || head->next == NULL) return NULL;
@@ -170,54 +201,169 @@ dirPos pop(stackPos head)
 	return tempDir;
 }
 
+// Stvara prazni pokazivac tipa dirPos
 dirPos makeHead()
 {
 	dirPos head = (dirPos)malloc(sizeof(Directory));
+	if (head == NULL) return NULL;
+
 	head->siblingDir = NULL;
 	head->subDir = NULL;
 	head->name = NULL;
 	return head;
 }
 
+// Stvara pokazivac na direktorij (alocira ime)
 dirPos allocDir(char* name)
 {
+	if (name == NULL) return NULL;
+
 	dirPos temp = makeHead();
-	
+
+	if (temp == NULL) return NULL;
+
 	char* allocName = (char*)malloc(sizeof(char) * strlen(name) + 1);
-	
+	if (allocName == NULL)
+	{
+		free(temp);
+		return NULL;
+	};
+
 	strcpy(allocName, name);
 	temp->name = allocName;
 
 	return temp;
 }
 
+// imitira md, radi direktorij unutar trenutnog
 int makedir(dirPos currDir, char* name)
 {
-if (currDir == NULL || name == NULL) return -1;
+	if (currDir == NULL || name == NULL) return ARG_ERR;
 
-dirPos new = allocDir(name);
+	dirPos new = allocDir(name);
 
-if (currDir->subDir == NULL) currDir->subDir = new;
-else
+	if (new == NULL) return MEM_ALLOC_ERR;
+
+	if (currDir->subDir == NULL) currDir->subDir = new;
+	else
+	{
+		dirPos temp = currDir->subDir;
+
+		while (temp->siblingDir != NULL) temp = temp->siblingDir;
+
+		temp->siblingDir = new;
+	}
+
+	return 0;
+}
+
+// Trazi unos od korisnika
+char* getInput()
 {
-	dirPos temp = currDir->subDir;
+	char buffer[MAX_BUFFER] = { 0 };
+	char cleanBuffer[MAX_BUFFER] = { 0 };
 
-	while (temp->siblingDir != NULL) temp = temp->siblingDir;
+	printf("Unesite ime direktorija!:\n");
 
-	temp->siblingDir = new;
+	fgets(buffer, MAX_BUFFER, stdin);
+	sscanf(buffer, "%[^\n]", cleanBuffer);
+
+	char* temp = (char*)malloc(strlen(cleanBuffer) + 1);
+
+	if (temp == NULL) return NULL;
+
+	strcpy(temp, cleanBuffer);
+
+	return temp;
 }
 
-return 0;
+
+// UI
+int menuList(dirPos current, stackPos stack)
+{
+	char* menu[] = { "md", "cd dir","cd ..", "dir", "izlaz" };
+	int length = sizeof(menu) / sizeof(menu[0]);
+
+	int exit = 1;
+
+	printf("Emulacija dos naredbi!\n");
+	while (exit) {
+		printf("\n--------------------\n");
+		for (int i = 0; i < length; i++) printf("%d. %-6s\n", i + 1, menu[i]);
+		printf("--------------------\n");
+		int choice = 0;
+		char buffer[MAX_BUFFER] = { 0 };
+		while (1)
+		{
+			fgets(buffer, MAX_BUFFER, stdin);
+			if (sscanf(buffer, "%d", &choice) == 1)
+			{
+				if (choice >= 1 && choice <= length) break;
+			}
+		}
+
+		switch (choice)
+		{
+		case 1:
+		{
+			char* name = getInput();
+			if (name == NULL)
+			{
+				callError(MEM_ALLOC_ERR, "menuList");
+				break;
+			}
+
+			callError(makedir(current, name), "menuList");
+			callError(listDir(current), "menuList");
+			printf("\n");
+			free(name);
+			break;
+		}
+
+		case 2:
+		{
+			char* name = getInput();
+			if (name == NULL)
+			{
+				callError(MEM_ALLOC_ERR, "menuList");
+				break;
+			}
+			current = cd(name, current, stack);
+			free(name);
+			break;
+		}
+		case 3:
+		{
+			current = cd("..", current, stack);
+			break;
+		}
+		case 4:
+		{
+			listDir(current);
+			break;
+		}
+		case 5:
+		{
+			exit = 0;
+			break;
+		}
+
+		default: break;
+		}
+	}
+	return 0;
 }
 
+
+// Imitira dir, ispisuje siblinge unutar trenutnog parent direktorija
 int listDir(dirPos curr)
 {
-	if (curr == NULL) return -1;
+	if (curr == NULL) return ARG_ERR;
 
 	(curr->name == NULL) ? printf("/\n") : printf("%s\n", curr->name);
 	dirPos temp = curr->subDir;
 
-	while(temp != NULL)
+	while (temp != NULL)
 	{
 		printf("\t%s\n", temp->name);
 		temp = temp->siblingDir;
@@ -225,25 +371,26 @@ int listDir(dirPos curr)
 	return 0;
 }
 
-int listAll(dirPos curr)
-{
-	if (curr == NULL) return 0;
-
-	printf("%s\n", curr->name);
-
-	listAll(curr->subDir);
-	listAll(curr->siblingDir);
-	
-	return 0;
-}
-
-int freeAll (dirPos head)
+// Osloboda stablo
+int freeDir(dirPos head)
 {
 	if (head == NULL) return 0;
 
-	freeAll(head->subDir);
-	freeAll(head->siblingDir);
+	freeDir(head->subDir);
+	freeDir(head->siblingDir);
 
+	free(head->name);
 	free(head);
+	return 0;
+}
+
+// Osloboda stack
+int freeStack(stackPos head)
+{
+	if (head == NULL) return 0;
+
+	freeStack(head->next);
+	free(head);
+
 	return 0;
 }
