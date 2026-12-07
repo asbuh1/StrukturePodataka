@@ -110,7 +110,7 @@ dirPos cd(char* pathname, dirPos curr, stackPos headStack)
 
 	if (wanted == NULL)
 	{
-		printf("Trazeni direktorij ne postoji!");
+		printf("Trazeni direktorij ne postoji!\n");
 		return curr;
 	}
 	else return wanted;
@@ -248,8 +248,20 @@ int makedir(dirPos currDir, char* name)
 	else
 	{
 		dirPos temp = currDir->subDir;
+		while(1)
+		{
+			if(strcmp(temp->name, new->name) == 0)
+			{
+				printf("Direktorij vec postoji!\n");
+				free(new->name);
+				free(new);
+				return 0;
+			}
 
-		while (temp->siblingDir != NULL) temp = temp->siblingDir;
+			if (temp->siblingDir == NULL) break;
+
+			temp = temp->siblingDir;
+		}
 
 		temp->siblingDir = new;
 	}
@@ -262,12 +274,13 @@ char* getInput()
 {
 	char buffer[MAX_BUFFER] = { 0 };
 	char cleanBuffer[MAX_BUFFER] = { 0 };
+	
+	while (1) {
+		printf("Unesite ime direktorija!:\n");
 
-	printf("Unesite ime direktorija!:\n");
-
-	fgets(buffer, MAX_BUFFER, stdin);
-	sscanf(buffer, "%[^\n]", cleanBuffer);
-
+		fgets(buffer, MAX_BUFFER, stdin);
+		if(sscanf(buffer, " %[^\n]", cleanBuffer) == 1) break;
+	}
 	char* temp = (char*)malloc(strlen(cleanBuffer) + 1);
 
 	if (temp == NULL) return NULL;
