@@ -1,0 +1,4 @@
+Split, 150000
+Zagreb, 800000
+Jaje, 1000000
+Zeljan, 15000000
